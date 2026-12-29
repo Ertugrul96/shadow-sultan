@@ -13,6 +13,8 @@ const STAGE = 1200;
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; size: number; color: string; kind: 'dust' | 'bird' | 'feather' | 'fire' | 'glint' | 'drop' | 'smoke' | 'crown'; spin: number }
 interface Word { text: string; x: number; y: number; life: number; color: string }
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
+/** Seconds that the name of a scene stays. */
+const TITLE = 2.4;
 const both = (v: number) => Math.max(-1, Math.min(1, v));
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
@@ -191,12 +193,12 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
       const pop = 1 + 0.6 * clamp((w.life - 0.84) / 0.16);
       this.text(w.text, world.level.flip ? WIDTH - w.x : w.x, (world.level.flip ? HEIGHT - w.y + 90 : w.y) - (1 - w.life) * 60, 60 * pop, w.color, Math.min(1, w.life * 2.6), Math.sin(w.x) * 0.1);
     }
-    if (title.t < 3.6) {
-      const a = Math.min(1, title.t * 3, (3.5 - title.t) * 7), low = title.level.door[1] < 420 || !!title.level.decoys, down = title.level.flip ? 780 : 0;
+    if (title.t > 0 && title.t < TITLE) {
+      const a = clamp(Math.min(title.t * 5, (TITLE - title.t) * 4)), low = title.level.door[1] < 420 || !!title.level.decoys, down = title.level.flip ? 780 : 0;
       this.text(title.level.title, WIDTH / 2, (low ? 136 : 200) + down, 60 * (0.8 + 0.2 * back(clamp(title.t * 3))), '#fff4dc', a);
       if (title.level.hint) this.text(title.level.hint, WIDTH / 2, (low ? 190 : 256) + down, 28, GOLD, a);
     }
-    if (lesson) this.teach(lesson, world, busy); else this.shown = 0;
+    this.guide(world, busy, lesson);
     // The house does not shake, only the show.
     still();
     this.drapes();
@@ -247,6 +249,8 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
 
   text(value: string, x: number, y: number, size: number, color = '#fff4dc', alpha = 1, turn = 0): void {
     const { g } = this;
+    // A canvas ignores an alpha below zero and draws with the last one, so the word would flash.
+    if (alpha <= 0) return;
     g.save();
     g.globalAlpha = alpha; g.translate(x, y); g.rotate(turn);
     g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -737,11 +741,23 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
   }
 
   /** The coach: a finger that shows the next step, a pale lamp where the light should go, and two or three words. */
+  private guide(world: World, busy: boolean, lesson?: Lesson): void {
+    const old = this.hint, same = old && lesson && old.kind === lesson.kind && old.text === lesson.text;
+    // One hint goes before the next one comes, and every hint starts its little film from the beginning.
+    if (same) this.hint = lesson;
+    if (world.level !== this.taught) { this.hint = undefined; this.shown = 0; this.taught = world.level; }
+    this.shown = Math.max(0, Math.min(1, this.shown + (this.hint && same ? 0.07 : -0.12)));
+    if (!this.shown) { this.hint = lesson; this.hinted = this.clock; if (lesson) this.shown = 0.01; }
+    if (this.hint && this.shown) this.teach(this.hint, world, busy);
+  }
+  private hint?: Lesson;
+  private hinted = 0;
+  private taught?: Level;
+
   private teach({ kind, to, text }: Lesson, world: World, busy: boolean): void {
     const { g, clock } = this, flip = (p: Point): Point => (world.level.flip ? [WIDTH - p[0], HEIGHT - p[1]] : p), from = flip(world.shown(world.light)), goal = flip(world.shown(to));
-    this.shown = Math.min(1, this.shown + 0.07);
     g.save(); g.globalAlpha = this.shown;
-    const u = (clock * 0.55) % 1, go = clamp((u - 0.18) / 0.5), ease = go * go * (3 - 2 * go);
+    const film = clock - this.hinted, u = (film * 0.55) % 1, go = clamp((u - 0.18) / 0.5), ease = go * go * (3 - 2 * go);
     let at: Point = from, press = 1;
     if (kind === 'drag') {
       at = [from[0] + (goal[0] - from[0]) * ease, from[1] + (goal[1] - from[1]) * ease];
@@ -753,7 +769,7 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
         g.globalAlpha = this.shown * 0.55; put(g, 'lamp', goal[0], goal[1] + 22); g.globalAlpha = this.shown;
       }
     } else {
-      const hit = (clock * 1.7) % 1; press = hit < 0.25 ? 1 : 0;
+      const hit = (film * 1.7) % 1; press = hit < 0.25 ? 1 : 0;
       at = [360, 1010];
       g.strokeStyle = GOLD; for (const k of [0, 0.35]) { const t = (hit + k) % 1; g.globalAlpha = this.shown * (1 - t); g.lineWidth = 9 * (1 - t) + 1; g.beginPath(); g.arc(at[0], at[1], 20 + t * 74, 0, 7); g.stroke(); } g.globalAlpha = this.shown;
     }

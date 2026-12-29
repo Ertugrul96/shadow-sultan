@@ -62,11 +62,13 @@ export class Coach {
   constructor(private readonly level: Level, private readonly first: boolean) {
     ({ steps: this.steps, trace: this.trace } = plan(level));
     this.begin();
+    this.fresh = first;
   }
 
   private begin(): void { this.step = this.steps.length > 1 && !this.steps[0].taps ? 1 : 0; this.best = this.near = this.taps = 0; }
 
   tapped(): void {
+    if (this.lesson?.kind === 'tap') this.fresh = false;
     // A tap in a scene that has no use for it.
     if (!this.level.taps?.length && this.level === LEVELS[0]) this.wrong = 2.2;
     if (!this.steps[this.step].taps || !this.near) return;
@@ -74,7 +76,7 @@ export class Coach {
     if (++this.taps >= this.steps[this.step].taps && this.step < this.steps.length - 1) this.next();
   }
 
-  fell(): void { this.stuck = Math.max(this.stuck, 3.5); this.begin(); }
+  fell(): void { this.lesson = undefined; this.been = undefined; this.stuck = Math.max(this.stuck, 3.5); this.begin(); }
 
   private next(): void { this.step++; this.near = this.taps = 0; this.stuck = Math.min(this.stuck, 1); }
 
@@ -93,6 +95,46 @@ export class Coach {
   }
 
   update(world: World, d: number, busy: boolean): void {
+    this.think(world, d, busy);
+    this.speak(world, d);
+  }
+
+  /** What is on the screen. A hint stays until it has been followed, and between two hints there is a breath. */
+  lesson?: Lesson;
+  private age = 0;
+  private quiet = 0;
+  /** The place that has been reached. Nobody is sent there again unless he leaves it or is really lost. */
+  private been?: Point;
+  /** Close was not enough. This time he has to put it exactly there. */
+  private strict = false;
+  /** Nothing has been done yet. The first hint comes at once, nobody should have to guess what to do with his finger. */
+  private fresh = false;
+  private speak(world: World, d: number): void {
+    const want = this.want, now = this.lesson, off = (p: Point) => Math.hypot(world.light[0] - p[0], world.light[1] - p[1]);
+    this.age += d;
+    this.quiet = Math.max(0, this.quiet - d);
+    if (this.been && off(this.been) > 60) this.been = undefined;
+    if (world.king.mood === 'win') { this.lesson = undefined; return; }
+    // Where the mark moves along, it has to move without a break.
+    if (this.level.follow || this.chase) { this.lesson = want; this.age = 0; return; }
+    const hush = (wait: number) => { this.lesson = undefined; this.quiet = wait; };
+    if (now) {
+      if (now.kind === 'drag') {
+        if (off(now.to) < (this.strict ? 4 : 15) || (this.strict && this.age > 6)) { this.been = now.to; this.fresh = false; this.stuck = Math.min(this.stuck, 0.6); hush(0.35); if (this.hurry) this.quiet = 1; }
+        else if (this.steps[this.step].at !== now.to) hush(this.hurry ? 0.1 : 0.45);
+        else if (want?.kind === 'tap') hush(0.25);
+        else if (want && want.text !== now.text && this.age > 1.2) hush(0.3);
+      } else if (want?.kind !== 'tap' && this.age > 0.35) hush(0.4);
+      return;
+    }
+    if (!want || this.quiet > 0) return;
+    if (want.kind === 'drag' && this.been && Math.hypot(want.to[0] - this.been[0], want.to[1] - this.been[1]) < 12 && this.stuck < 4) return;
+    this.strict = !!this.been;
+    this.lesson = want;
+    this.age = 0;
+  }
+
+  private think(world: World, d: number, busy: boolean): void {
     this.wrong = Math.max(0, this.wrong - d);
     const { king } = world;
     if (king.mood === 'win') { this.stuck = -99; return; }
@@ -118,7 +160,8 @@ export class Coach {
     if (king.x > this.best + 6) { this.best = king.x; this.stuck = 0; } else if (king.mood !== 'walk') this.stuck += busy ? d * 0.5 : d;
   }
 
-  get lesson(): Lesson | undefined {
+  /** What would help now. */
+  private get want(): Lesson | undefined {
     const now = this.steps[this.step], [first = 'Hold and drag', tap = 'Tap!'] = this.level.teach ?? [], drag = this.level.tell?.[this.step] || first;
     // Some kings have to be followed. The mark walks along with them.
     if (this.level.follow) {
@@ -128,12 +171,13 @@ export class Coach {
     if (this.chase) return { kind: 'drag', to: this.chase, text: drag };
     if (this.wrong > 0) return { kind: 'drag', to: now.at, text: 'Hold and drag the lamp' };
     if (this.hurry) return { kind: 'drag', to: now.at, text: drag };
-    if (this.stuck < (this.due ? 0.5 : this.first ? 1.1 : 6)) return undefined;
-    if (this.level.keeper && this.near > 0 && !this.due) return this.stuck > 1.2 ? { kind: 'drag', to: now.at, text: 'Wait for the gloves to move' } : undefined;
+    if (this.stuck < (this.fresh ? 0 : this.due ? 0.3 : this.first ? 0.55 : 6)) return undefined;
+    // The gloves are in the way. The right moment gets its own word.
+    if (this.level.keeper && this.near > 0 && !this.due) return undefined;
     if (this.due) return { kind: 'tap', to: now.at, text: tap };
     // Nothing to say while the light is already where it should be.
     const close = this.near > 0 && !this.inside;
     if (close && this.stuck < 2.6) return undefined;
-    return { kind: 'drag', to: now.at, text: this.inside ? 'Aim at the door' : close ? 'Almost! A little more' : drag };
+    return { kind: 'drag', to: now.at, text: this.inside ? 'Aim at the door' : drag };
   }
 }

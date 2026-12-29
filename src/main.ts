@@ -200,7 +200,7 @@ function frame(now: number): void {
   rest += Math.min(0.06, (now - last) / 1000);
   last = now;
   for (; rest >= STEP; rest -= STEP) if (phase !== 'map') tick(STEP); else clock += STEP;
-  if (phase === 'end') scene.finale(clock); else scene.draw(world, { t: phase === 'title' ? 9 : titleAt - 0.35, level: LEVELS[index], number: index + 1, of: LEVELS.length }, phase === 'play' && !auto && titleAt > 1 && world.king.mood !== 'win' ? coach.lesson : undefined, !!drag);
+  if (phase === 'end') scene.finale(clock); else scene.draw(world, { t: phase === 'title' ? 9 : titleAt - 0.25, level: LEVELS[index], number: index + 1, of: LEVELS.length }, phase === 'play' && !auto && titleAt > 0.6 && world.king.mood !== 'win' ? coach.lesson : undefined, !!drag);
   drawOver();
   requestAnimationFrame(frame);
 }
