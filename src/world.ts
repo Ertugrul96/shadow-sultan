@@ -650,12 +650,18 @@ export class World {
     }
   }
 
+  /** From the bead to whoever can take it. In the rain of tomatoes he never leaves the ground, so there it is the umbrella. */
+  private catcher([x, y]: Point): Point {
+    const { king } = this;
+    return this.level.tomatoes ? [this.shadows[0].middle[0] - x, this.shadows[0].middle[1] - y] : [king.x - x, king.y - 55 - y];
+  }
+
   /** Once it has started, the bead always arrives, whatever happens to him in the meantime. */
   private haul(d: number): void {
     const { king, bead } = this;
     if (!bead) return;
     if (!this.reel) {
-      if (king.mood === 'drop' || king.mood === 'inside' || king.mood === 'win' || Math.hypot(king.x - bead[0], king.y - 55 - bead[1]) > CHARM) return;
+      if (king.mood === 'drop' || king.mood === 'inside' || king.mood === 'win' || Math.hypot(...this.catcher(bead)) > CHARM) return;
       this.emit('charm', bead);
     }
     this.reel += d / (this.reel < 1 ? 0.2 : 0.46);
