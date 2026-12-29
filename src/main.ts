@@ -119,9 +119,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (phase === 'title') { if (index && Math.abs(x - WIDTH / 2) < 190 && Math.abs(y - 956) < 56) { next = 0; begin(); return; } phase = 'open'; clock = titleAt = 0; sfx.curtain(); return; }
   if (phase === 'end') { if (clock < 1) return; if (Math.abs(x - WIDTH / 2) < 200 && Math.abs(y - 566) < 72) go(0); else if (Math.abs(x - WIDTH / 2) < 200 && Math.abs(y - 716) < 58) phase = 'map'; return; }
   if (phase === 'map') { const pick = ticketAt(x, y); if (pick !== undefined && pick <= store.get()) go(pick); else if (pick === undefined) phase = 'play'; return; }
-  if (y < 110 && x < 106) { phase = 'map'; return; }
-  if (y < 110 && x < 192) { over = false; go(index); return; }
-  if (y < 110 && x > WIDTH - 130) { sfx.muted = !sfx.muted; return; }
+  const on = (n: number) => { const [a, b] = scene.corner(n); return Math.abs(x - a) < 39 * scene.thumb && Math.abs(y - b) < 48 * scene.thumb; };
+  if (on(1)) { phase = 'map'; return; }
+  if (on(-2)) { over = false; go(index); return; }
+  if (on(-1)) { sfx.muted = !sfx.muted; return; }
   drag = { x, y, px: x, py: y, lx: world.shown(world.aim)[0], ly: world.shown(world.aim)[1], far: 0, at: e.timeStamp };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -172,12 +173,11 @@ function drawOver(): void {
     return;
   }
   // number of the scene, and the bell
-  const badge = (x: number, label: string) => { put(g, 'badge', x, 64); if (label) scene.text(label, x, 64, 31); };
-  badge(62, String(index + 1));
+  const button = (n: number, draw: () => void) => { const [x, y] = scene.corner(n); g.save(); g.translate(x, y); g.scale(scene.thumb, scene.thumb); put(g, 'badge'); draw(); g.restore(); };
+  button(1, () => scene.text(String(index + 1), 0, 0, 31));
   // Start this scene again: nobody should ever be stuck.
-  g.save(); g.translate(144, 64); g.scale(0.8, 0.8); put(g, 'badge'); g.rotate(phase === 'close' ? clock * 9 : 0); g.strokeStyle = '#fff4dc'; g.fillStyle = '#fff4dc'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, 14, -0.9, 4); g.stroke(); g.beginPath(); g.moveTo(4, -21); g.lineTo(18, -13); g.lineTo(5, -3); g.closePath(); g.fill(); g.restore();
-  badge(WIDTH - 62, '');
-  g.save(); g.translate(WIDTH - 62, 64); g.fillStyle = '#fff4dc'; g.beginPath(); g.moveTo(-15, -6); g.lineTo(-7, -6); g.lineTo(2, -14); g.lineTo(2, 14); g.lineTo(-7, 6); g.lineTo(-15, 6); g.closePath(); g.fill(); g.strokeStyle = '#fff4dc'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); if (sfx.muted) { g.moveTo(8, -6); g.lineTo(17, 6); g.moveTo(17, -6); g.lineTo(8, 6); } else { g.arc(3, 0, 8, -0.8, 0.8); g.moveTo(3 + 15 * Math.cos(0.8), -15 * Math.sin(0.8)); g.arc(3, 0, 15, -0.8, 0.8); } g.stroke(); g.restore();
+  button(-2, () => { g.rotate(phase === 'close' ? clock * 9 : 0); g.strokeStyle = '#fff4dc'; g.fillStyle = '#fff4dc'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, 14, -0.9, 4); g.stroke(); g.beginPath(); g.moveTo(4, -21); g.lineTo(18, -13); g.lineTo(5, -3); g.closePath(); g.fill(); });
+  button(-1, () => { g.fillStyle = '#fff4dc'; g.beginPath(); g.moveTo(-15, -6); g.lineTo(-7, -6); g.lineTo(2, -14); g.lineTo(2, 14); g.lineTo(-7, 6); g.lineTo(-15, 6); g.closePath(); g.fill(); g.strokeStyle = '#fff4dc'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); if (sfx.muted) { g.moveTo(8, -6); g.lineTo(17, 6); g.moveTo(17, -6); g.lineTo(8, 6); } else { g.arc(3, 0, 8, -0.8, 0.8); g.moveTo(3 + 15 * Math.cos(0.8), -15 * Math.sin(0.8)); g.arc(3, 0, 15, -0.8, 0.8); } g.stroke(); });
   if (phase !== 'map') return;
   g.fillStyle = 'rgba(30,10,30,.86)'; g.fillRect(-4000, -4000, 9000, 9000);
   scene.text('Scenes', WIDTH / 2, 176, 68); scene.bead(WIDTH / 2 - 62, 252, 0.8); scene.text(`${beads.size} / ${LEVELS.length}`, WIDTH / 2 + 26, 254, 38, '#9fdcff');

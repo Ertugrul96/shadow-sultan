@@ -65,6 +65,20 @@ export class Scene {
     this.ox = (canvas.width - WIDTH * this.s) / 2;
     this.oy = (canvas.height - HEIGHT * this.s) / 2;
     this.view = { x: -this.ox / this.s, y: -this.oy / this.s, w: canvas.width / this.s, h: canvas.height / this.s };
+    // Buttons live in the corners of the screen, not of the stage, and never get smaller than a thumb. Words stay readable on a phone that lies on its side.
+    const spare = (this.view.w - WIDTH) / 2, css = this.s / this.dpr;
+    this.fold = Math.max(30, 30 + spare * 0.2);
+    this.thumb = Math.max(1, Math.min(1.8, 44 / (72 * css)));
+    this.loud = Math.max(1, Math.min(1.7, 0.5 / css));
+  }
+  /** How much of each side the open curtain keeps. */
+  private fold = 30;
+  thumb = 1;
+  private loud = 1;
+  /** Middle of the n-th button from the left, or from the right when n is negative. */
+  corner(n: number): Point {
+    const { view: v, thumb: k } = this, in_ = 22 + 40 * k + (Math.abs(n) - 1) * 84 * k;
+    return [n > 0 ? v.x + in_ : v.x + v.w - in_, v.y + 22 + 40 * k];
   }
 
   toGame(x: number, y: number): Point { return [(x * this.dpr - this.ox) / this.s, (y * this.dpr - this.oy) / this.s]; }
@@ -195,8 +209,8 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     }
     if (title.t > 0 && title.t < TITLE) {
       const a = clamp(Math.min(title.t * 5, (TITLE - title.t) * 4)), low = title.level.door[1] < 420 || !!title.level.decoys, down = title.level.flip ? 780 : 0;
-      this.text(title.level.title, WIDTH / 2, (low ? 136 : 200) + down, 60 * (0.8 + 0.2 * back(clamp(title.t * 3))), '#fff4dc', a);
-      if (title.level.hint) this.text(title.level.hint, WIDTH / 2, (low ? 190 : 256) + down, 28, GOLD, a);
+      this.text(title.level.title, WIDTH / 2, (low ? 136 : 200) + down, 60 * this.loud * (0.8 + 0.2 * back(clamp(title.t * 3))), '#fff4dc', a);
+      if (title.level.hint) this.text(title.level.hint, WIDTH / 2, (low ? 190 : 256) + 34 * (this.loud - 1) + down, 28 * this.loud, GOLD, a);
     }
     this.guide(world, busy, lesson);
     // The house does not shake, only the show.
@@ -256,7 +270,8 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     // Long lines shrink, they never leave the stage.
     const wide = g.measureText(value).width;
-    if (wide > 600) g.scale(600 / wide, 600 / wide);
+    const most = Math.max(600, Math.min(1100, this.view.w - this.fold * 2 - 40));
+    if (wide > most) g.scale(most / wide, most / wide);
     g.lineWidth = size * 0.24; g.strokeStyle = '#3a1430'; g.strokeText(value, 0, size * 0.05); g.strokeText(value, 0, 0);
     g.fillStyle = color; g.fillText(value, 0, 0);
     g.restore();
@@ -265,7 +280,7 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
   private screen({ light, level, tint }: World): void {
     const { g, view: v } = this;
     g.fillStyle = '#1a0b1c'; g.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40);
-    const warm = g.createRadialGradient(light[0], light[1] - 390, 30, light[0], light[1] - 390, 860);
+    const warm = g.createRadialGradient(light[0], light[1] - 390, 30, light[0], light[1] - 390, 860 + Math.max(0, v.w - WIDTH) * 0.42);
     const mood = !level.tinted ? ['#fff3cf', '#fccd80', '#dd7d52', '#7c2f4a'] : tint === 'red' ? ['#ffd9cf', '#ff8f7c', '#d8465a', '#6b1638'] : ['#e2f3ff', '#8fc4ff', '#4a7fdc', '#26306e'];
     mood.forEach((c, i) => warm.addColorStop([0, 0.32, 0.72, 1][i], c));
     g.globalAlpha = 0.1 + 0.9 * this.glow; g.fillStyle = warm; g.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40); g.globalAlpha = 1;
@@ -274,7 +289,7 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     // Dust hangs in the light of the lamp.
     g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 34; i++) {
-      const x = (i * 211 + this.clock * (6 + (i % 5) * 3)) % (WIDTH + 80) - 40, y = 1180 - ((i * 157 + this.clock * (12 + (i % 7) * 4)) % 1100), near = clamp(1.25 - Math.hypot(x - light[0], y - light[1] + 200) / 560);
+      const x = (i * 211 + this.clock * (6 + (i % 5) * 3)) % (Math.min(v.w, 1500) + 80) - 40 - (Math.min(v.w, 1500) - WIDTH) / 2, y = 1180 - ((i * 157 + this.clock * (12 + (i % 7) * 4)) % 1100), near = clamp(1.25 - Math.hypot(x - light[0], y - light[1] + 200) / 560);
       g.globalAlpha = near * this.glow * (0.35 + 0.3 * Math.sin(this.clock * 1.7 + i)); g.fillStyle = '#ffe9b0'; g.beginPath(); g.arc(x + Math.sin(this.clock + i) * 9, y, 1.6 + (i % 3), 0, 7); g.fill();
     }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -286,8 +301,9 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     g.save(); g.fillStyle = color;
     for (const [far, base, size, alpha] of [[0, 1120, 0.8, 0.09], [260, 1205, 1.15, 0.13]] as const) {
       g.globalAlpha = alpha; g.beginPath();
-      for (let i = -1; i < 3; i++) {
-        g.save(); g.translate(i * 420 * size - far + 80, base); g.scale(size, size);
+      const wide = 420 * size, first = Math.floor((this.view.x + far - 80) / wide) - 1, last = Math.ceil((this.view.x + this.view.w + far - 80) / wide);
+      for (let i = Math.min(-1, first); i <= Math.max(2, last); i++) {
+        g.save(); g.translate(i * wide - far + 80, base); g.scale(size, size);
         const dome = (x: number, y: number, r: number) => { g.moveTo(x - r, y); g.bezierCurveTo(x - r, y - r * 1.15, x - r * 0.2, y - r * 1.2, x, y - r * 1.45); g.bezierCurveTo(x + r * 0.2, y - r * 1.2, x + r, y - r * 1.15, x + r, y); };
         const tower = (x: number, h: number) => { g.rect(x - 7, -h, 14, h); g.rect(x - 11, -h * 0.72, 22, 7); g.moveTo(x - 9, -h); g.lineTo(x, -h - 44); g.lineTo(x + 9, -h); };
         dome(130, -90, 66); g.rect(50, -92, 160, 92); dome(52, -52, 36); dome(208, -52, 36); g.rect(14, -54, 232, 54); tower(-8, 200); tower(268, 200);
@@ -781,14 +797,14 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     g.shadowColor = 'rgba(30,5,25,.55)'; g.shadowBlur = 18 * this.s; g.shadowOffsetY = 8 * this.s; pointer(g); g.shadowColor = 'transparent'; g.restore();
     }
     const ty = kind === 'tap' ? 880 : Math.max(from[1], goal[1]) + 150 > 1150 ? Math.min(from[1], goal[1]) - 110 : Math.min(from[1], goal[1]) - 96;
-    this.text(text, WIDTH / 2, ty, kind === 'tap' ? 62 + 5 * Math.sin(clock * 10) : 42, GOLD, this.shown);
+    this.text(text, WIDTH / 2, ty, this.loud * (kind === 'tap' ? 62 + 5 * Math.sin(clock * 10) : 42), GOLD, this.shown);
     g.restore();
   }
   private shown = 0;
 
   private drapes(): void {
     const { g, view: v, curtain } = this;
-    const rest = Math.max(30, (v.w - WIDTH) / 2 + 26), half = v.w / 2 + 6, w = rest + (half - rest) * curtain, parts = Math.max(1, Math.round(half / 170)), f = w / parts;
+    const rest = this.fold, half = v.w / 2 + 6, w = rest + (half - rest) * curtain, parts = Math.max(1, Math.round(half / 170)), f = w / parts;
     for (const side of [-1, 1]) {
       g.save(); g.translate(v.x + v.w / 2 + side * (v.w / 2 + 6), v.y - 10); g.scale(-side, 1);
       // Folds get narrow when the curtain is open, and sway a little.
