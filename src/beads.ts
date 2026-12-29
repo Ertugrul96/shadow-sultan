@@ -1,0 +1,32 @@
+import type { Point } from './puppets';
+
+/** One lucky eye in every scene, a little off the easy way. Found and checked by tools/beads.test.ts. */
+export const BEADS: Record<string, Point> = {
+  'Move the light': [222, 358],
+  'Going up': [250, 492],
+  'Good dog?': [483, 407],
+  'Lost and found': [354, 460],
+  'Fly!': [271, 539],
+  'Two lights': [510, 706],
+  'Boing': [257, 599],
+  'Bad candle': [215, 471],
+  'Swing': [219, 454],
+  'Seesaw': [261, 342],
+  'Boo': [384, 459],
+  'One of them lies': [246, 395],
+  'Say cheese': [222, 458],
+  'Tough crowd': [365, 631],
+  'Penalty': [371, 420],
+  'Red light, blue light': [222, 463],
+  'The dog ate it': [489, 430],
+  'Who hung this?': [234, 394],
+  'Shy door': [217, 382],
+  'Sleepwalker': [217, 459],
+  'The dragon': [349, 498],
+  'The broken whale': [207, 495],
+  'The bird of light': [209, 595],
+  'Snap': [253, 606],
+  'The moth': [287, 465],
+  'The last ship': [243, 251],
+  'Change here': [314, 450],
+};
