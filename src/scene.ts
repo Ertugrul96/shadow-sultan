@@ -757,11 +757,13 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
   private teach({ kind, to, text }: Lesson, world: World, busy: boolean): void {
     const { g, clock } = this, flip = (p: Point): Point => (world.level.flip ? [WIDTH - p[0], HEIGHT - p[1]] : p), from = flip(world.shown(world.light)), goal = flip(world.shown(to));
     g.save(); g.globalAlpha = this.shown;
-    const film = clock - this.hinted, u = (film * 0.55) % 1, go = clamp((u - 0.18) / 0.5), ease = go * go * (3 - 2 * go);
+    // Down, along, up, and back through the air. The finger is always on the screen, it never jumps.
+    const film = clock - this.hinted, u = (film / 2.5) % 1, soft = (v: number) => { const c = clamp(v); return c * c * (3 - 2 * c); }, ease = soft((u - 0.1) / 0.42) - soft((u - 0.64) / 0.34);
     let at: Point = from, press = 1;
     if (kind === 'drag') {
       at = [from[0] + (goal[0] - from[0]) * ease, from[1] + (goal[1] - from[1]) * ease];
-      press = clamp(Math.min(u / 0.14, (0.92 - u) / 0.1));
+      press = clamp(Math.min(u / 0.08, (0.64 - u) / 0.07));
+      at[1] -= u > 0.64 ? Math.sin(clamp((u - 0.64) / 0.34) * Math.PI) * 26 : 0;
       const far = Math.hypot(goal[0] - from[0], goal[1] - from[1]);
       if (far > 30) {
         g.strokeStyle = 'rgba(255,250,235,.9)'; g.lineWidth = 7; g.lineCap = 'round'; g.setLineDash([2, 18]); g.lineDashOffset = -clock * 50; g.beginPath(); g.moveTo(...from); g.lineTo(...goal); g.stroke(); g.setLineDash([]);
