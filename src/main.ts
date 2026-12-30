@@ -1,8 +1,8 @@
 import { loadArt, put } from './art';
-import fontUrl from './titan-one.woff2?inline';
+import fontUrl from './berkshire-swash.woff2?inline';
 import { Coach } from './coach';
 import { LEVELS } from './levels';
-import { Scene } from './scene';
+import { FONT, Scene } from './scene';
 import { Sfx } from './sfx';
 import { follow, WIDTH, World } from './world';
 
@@ -186,7 +186,7 @@ function drawOver(): void {
     g.save(); g.translate(x, y); g.rotate(Math.sin(i * 2.3) * 0.05); if (here) g.scale(1.08 + 0.03 * Math.sin(performance.now() / 160), 1.08);
     g.fillStyle = open ? (here ? '#ffd36b' : '#fff4dc') : '#5b4460'; g.strokeStyle = '#3a1430'; g.lineWidth = 5; g.beginPath(); g.roundRect(-62, -46, 124, 92, 12); g.fill(); g.stroke();
     g.fillStyle = 'rgba(30,10,30,.86)'; for (const s of [-62, 62]) { g.beginPath(); g.arc(s, 0, 11, 0, 7); g.fill(); }
-    g.fillStyle = open ? '#c8372f' : '#3a2a44'; g.font = '44px "Titan One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 0, 3); if (beads.has(LEVELS[i].title)) put(g, 'bead', 44, -30, 0.62); g.restore();
+    g.fillStyle = open ? '#c8372f' : '#3a2a44'; g.font = `44px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 0, 3); if (beads.has(LEVELS[i].title)) put(g, 'bead', 44, -30, 0.62); g.restore();
   });
   const [sx, sy] = ticket(LEVELS.length); scene.text('Soon...', sx, sy, 32, '#ffd36b', 0.75);
 }
@@ -207,4 +207,4 @@ function frame(now: number): void {
 if (hash.includes('map')) { phase = 'map'; scene.curtain = 0; }
 if (hash.includes('finale')) { phase = 'end'; clock = 0; }
 if (import.meta.env.VITE_PROBE) Object.assign(window, { probe: { get world() { return world; }, get phase() { return phase; }, get index() { return index; } } });
-void new FontFace('Titan One', `url(${fontUrl})`).load().then((font) => document.fonts.add(font)).catch(() => undefined).then(loadArt).then(() => requestAnimationFrame((now) => { last = now; frame(now); }));
+void new FontFace('Berkshire Swash', `url(${fontUrl})`).load().then((font) => document.fonts.add(font)).catch(() => undefined).then(loadArt).then(() => requestAnimationFrame((now) => { last = now; frame(now); }));

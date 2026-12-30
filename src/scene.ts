@@ -1,4 +1,5 @@
-import { beam, pointer, put, putTinted, stretch, tile } from './art';
+import { LEVELS } from './levels';
+import { beam, pointer, put, putTinted, stretch, tile, dress, before } from './art';
 import { drawHand } from './hands';
 import type { Lesson } from './coach';
 import { drawKing, rope, type Ctx } from './king';
@@ -18,7 +19,15 @@ const TITLE = 2.4;
 const both = (v: number) => Math.max(-1, Math.min(1, v));
 const back = (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
-export const FONT = '"Titan One", "Arial Black", sans-serif';
+/** The evening has four acts of about seven scenes. Each one has its own light and its own cloth. */
+type Dye = [number, number, number];
+const ACTS: { id: number; mood: string[]; far: string; cloth: Dye; wall: Dye }[] = [
+  { id: 0, mood: ['#fffbe6', '#fbe6b4', '#dfb673', '#5d4a4e'], far: '#1f4f7a', cloth: [212, 0.95, 0.95], wall: [216, 0.9, 0.95] },
+  { id: 1, mood: ['#fbffe9', '#c4ecd8', '#5fb5a8', '#134a5a'], far: '#0f4a5c', cloth: [184, 0.9, 0.8], wall: [200, 0.85, 0.9] },
+  { id: 2, mood: ['#fff6d2', '#b4bfee', '#5563b8', '#171a4e'], far: '#141c4a', cloth: [236, 0.75, 0.8], wall: [240, 0.7, 0.85] },
+  { id: 3, mood: ['#fff8de', '#ffcfc0', '#ea8390', '#6b2a55'], far: '#5b2c4c', cloth: [350, 0.85, 0.95], wall: [212, 0.8, 0.9] },
+];
+export const FONT = '"Berkshire Swash", Georgia, serif';
 
 /** Draws the theatre. It reads the world and never changes it. */
 export class Scene {
@@ -208,7 +217,7 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
       this.text(w.text, world.level.flip ? WIDTH - w.x : w.x, (world.level.flip ? HEIGHT - w.y + 90 : w.y) - (1 - w.life) * 60, 60 * pop, w.color, Math.min(1, w.life * 2.6), Math.sin(w.x) * 0.1);
     }
     if (title.t > 0 && title.t < TITLE) {
-      const a = clamp(Math.min(title.t * 5, (TITLE - title.t) * 4)), low = title.level.door[1] < 420 || !!title.level.decoys, down = title.level.flip ? 780 : 0;
+      const a = clamp(Math.min(title.t * 5, (TITLE - title.t) * 4)), low = title.level.door[1] < 420 || !!title.level.decoys, down = title.level.flip ? 780 : low ? 36 : 0;
       this.text(title.level.title, WIDTH / 2, (low ? 136 : 200) + down, 60 * this.loud * (0.8 + 0.2 * back(clamp(title.t * 3))), '#fff4dc', a);
       if (title.level.hint) this.text(title.level.hint, WIDTH / 2, (low ? 190 : 256) + 34 * (this.loud - 1) + down, 28 * this.loud, GOLD, a);
     }
@@ -281,10 +290,11 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
     const { g, view: v } = this;
     g.fillStyle = '#1a0b1c'; g.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40);
     const warm = g.createRadialGradient(light[0], light[1] - 390, 30, light[0], light[1] - 390, 860 + Math.max(0, v.w - WIDTH) * 0.42);
-    const mood = !level.tinted ? ['#fff3cf', '#fccd80', '#dd7d52', '#7c2f4a'] : tint === 'red' ? ['#ffd9cf', '#ff8f7c', '#d8465a', '#6b1638'] : ['#e2f3ff', '#8fc4ff', '#4a7fdc', '#26306e'];
+    const act = ACTS[Math.min(3, Math.floor(LEVELS.indexOf(level) / 7))]; if (dress(act.id, { curtain: act.cloth, swag: act.cloth, wall: act.wall, brim: act.cloth, stage: act.cloth, badge: act.cloth })) this.dressed = this.clock;
+    const mood = !level.tinted ? act.mood : tint === 'red' ? ['#ffd9cf', '#ff8f7c', '#d8465a', '#6b1638'] : ['#e2f3ff', '#8fc4ff', '#4a7fdc', '#26306e'];
     mood.forEach((c, i) => warm.addColorStop([0, 0.32, 0.72, 1][i], c));
     g.globalAlpha = 0.1 + 0.9 * this.glow; g.fillStyle = warm; g.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40); g.globalAlpha = 1;
-    this.skyline(level.tinted ? '#1d1238' : '#6b1f3c');
+    this.skyline(level.tinted ? '#1d1238' : act.far);
     g.fillStyle = g.createPattern(this.cloth, 'repeat')!; g.fillRect(v.x - 20, v.y - 20, v.w + 40, v.h + 40);
     // Dust hangs in the light of the lamp.
     g.globalCompositeOperation = 'lighter';
@@ -802,6 +812,9 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
   }
   private shown = 0;
 
+  /** When the theatre got its new cloth. The old curtain fades out over the new one. */
+  private dressed = -9;
+
   private drapes(): void {
     const { g, view: v, curtain } = this;
     const rest = this.fold, half = v.w / 2 + 6, w = rest + (half - rest) * curtain, parts = Math.max(1, Math.round(half / 170)), f = w / parts;
@@ -809,6 +822,8 @@ case 'bead': this.ring(x, y, '#6fc8ff', 0.8); this.puff(x, y, 7, 'glint', ['#4fb
       g.save(); g.translate(v.x + v.w / 2 + side * (v.w / 2 + 6), v.y - 10); g.scale(-side, 1);
       // Folds get narrow when the curtain is open, and sway a little.
       for (let i = 0; i < parts; i++) stretch(g, 'curtain', i * f, 0, f + 0.8, v.h + 40);
+      const old = 1 - (this.clock - this.dressed) / 0.4;
+      if (old > 0) { g.globalAlpha = old; for (let i = 0; i < parts; i++) before(g, 'curtain', i * f, 0, f + 0.8, v.h + 40); g.globalAlpha = 1; }
       const deep = g.createLinearGradient(0, 0, 0, v.h); deep.addColorStop(0, 'rgba(30,2,20,.7)'); deep.addColorStop(0.25, 'rgba(30,2,20,.12)'); deep.addColorStop(0.75, 'rgba(30,2,20,.08)'); deep.addColorStop(1, 'rgba(30,2,20,.6)');
       g.fillStyle = deep; g.fillRect(0, 0, w, v.h + 40);
       const hem = g.createLinearGradient(w - 9, 0, w, 0); hem.addColorStop(0, '#a8701c'); hem.addColorStop(0.45, '#ffe08a'); hem.addColorStop(1, '#9a5f16'); g.fillStyle = hem; g.fillRect(w - 9, 0, 9, v.h + 40);
