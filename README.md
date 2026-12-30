@@ -41,4 +41,4 @@ npm run build    # one file: dist/index.html
 
 Scenes are plain data in [`levels.ts`](src/levels.ts).
 
-The font is Titan One, under the [Open Font License](src/FONT-LICENSE.txt). The code is under the [MIT License](LICENSE).
+The font is Berkshire Swash, under the [Open Font License](src/FONT-LICENSE.txt). The code is under the [MIT License](LICENSE).
